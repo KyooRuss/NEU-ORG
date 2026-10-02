@@ -1,0 +1,6 @@
+# Store all text files with LF line endings so Windows and Mac teammates get clean diffs.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary

@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@expo-google-fonts/barlow-condensed": "^0.4.1",
+    "@expo-google-fonts/poppins": "^0.4.1",
+    "expo-router": "^57.0.24",
+    "expo-splash-screen": "^57.0.9",
+    "react": "^19.3.0"
+  }
+}

@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/* OrgFinder colors, taken from the Figma login design. */
+@theme {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-navy: #1a2e78;
+  --color-brand-blue: #3549d6;
+  --color-surface: #f5f7fb;
+  --color-field: #e8e9ec;
+}

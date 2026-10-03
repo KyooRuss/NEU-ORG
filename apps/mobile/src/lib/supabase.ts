@@ -11,6 +11,8 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // Google sign-in returns a one-time code that we swap for a session (see lib/auth.ts).
+    flowType: 'pkce',
   },
 });
 

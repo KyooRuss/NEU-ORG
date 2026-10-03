@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,33 +15,32 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { supabase } from '@/lib/supabase';
+import { NEU_EMAIL_DOMAIN, signInWithGoogle, signInWithTestAccount } from '@/lib/auth';
 
+// After a successful sign-in the root layout switches to the home screen
+// automatically, so this screen only needs to show progress and errors.
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<'google' | 'test' | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  async function handleLogin() {
+  async function handleGoogle() {
+    setError(null);
+    setLoading('google');
+    setError(await signInWithGoogle());
+    setLoading(null);
+  }
+
+  async function handleTestLogin() {
+    setError(null);
     if (!email.trim() || !password) {
-      Alert.alert('Missing details', 'Enter your email and password.');
+      setError('Enter the test account email and password.');
       return;
     }
-
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setLoading(false);
-
-    if (error) {
-      Alert.alert('Login failed', error.message);
-      return;
-    }
-
-    // TODO(Step 5): go to the student home screen.
-    Alert.alert('Logged in', 'Welcome to OrgFinder!');
+    setLoading('test');
+    setError(await signInWithTestAccount(email, password));
+    setLoading(null);
   }
 
   return (
@@ -66,62 +64,81 @@ export default function LoginScreen() {
         </LinearGradient>
 
         <View className="-mt-12 flex-1 rounded-t-[48px] bg-surface px-7 pb-10 pt-12">
-          <Text className="mb-8 font-poppins-semibold text-3xl text-brand-ink">Login</Text>
-
-          <View className="gap-4">
-            <Field
-              icon="person"
-              placeholder="Institutional Email"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-            />
-            <Field
-              icon="lock-closed-outline"
-              placeholder="Password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="password"
-              textContentType="password"
-            />
-          </View>
+          <Text className="mb-2 font-poppins-semibold text-3xl text-brand-ink">Login</Text>
+          <Text className="mb-8 font-poppins text-sm text-zinc-600">
+            Sign in with your NEU Google account (@{NEU_EMAIL_DOMAIN}).
+          </Text>
 
           <Pressable
-            className="mt-3 self-end"
-            onPress={() => Alert.alert('Forgot password', 'Password reset is coming soon.')}>
-            <Text className="font-poppins text-xs text-black">Forgot password?</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={handleLogin}
-            disabled={loading}
-            className="mt-6 h-12 w-40 items-center justify-center self-center rounded-full bg-brand-teal active:opacity-80">
-            {loading ? (
-              <ActivityIndicator color="#ffffff" />
+            onPress={handleGoogle}
+            disabled={loading !== null}
+            className="h-12 flex-row items-center justify-center rounded-full border border-zinc-300 bg-white active:opacity-80">
+            {loading === 'google' ? (
+              <ActivityIndicator color="#1E2440" />
             ) : (
-              <Text className="font-poppins text-base text-white">Login</Text>
+              <>
+                <Ionicons name="logo-google" size={18} color="#EA4335" />
+                <Text className="ml-2 font-poppins-medium text-sm text-brand-ink">
+                  Continue with Google
+                </Text>
+              </>
             )}
           </Pressable>
 
-          <View className="my-6 flex-row items-center">
-            <View className="h-px flex-1 bg-zinc-300" />
-            <Text className="mx-3 font-poppins text-xs text-zinc-500">or</Text>
-            <View className="h-px flex-1 bg-zinc-300" />
-          </View>
+          {error && (
+            <View className="mt-4 rounded-xl bg-red-50 px-4 py-3">
+              <Text className="font-poppins text-sm text-red-700">{error}</Text>
+            </View>
+          )}
 
-          {/* TODO(Step 6): native Google sign-in. */}
-          <Pressable
-            onPress={() => Alert.alert('Google sign-in', 'Google sign-in is coming soon.')}
-            className="h-12 flex-row items-center justify-center rounded-full border border-zinc-300 bg-white active:opacity-80">
-            <Ionicons name="logo-google" size={18} color="#EA4335" />
-            <Text className="ml-2 font-poppins-medium text-sm text-brand-ink">
-              Continue with Google
-            </Text>
-          </Pressable>
+          {__DEV__ && (
+            <>
+              <View className="my-6 flex-row items-center">
+                <View className="h-px flex-1 bg-zinc-300" />
+                <Text className="mx-3 font-poppins text-xs text-zinc-500">
+                  Developer test login
+                </Text>
+                <View className="h-px flex-1 bg-zinc-300" />
+              </View>
+
+              <View className="gap-4">
+                <Field
+                  icon="person"
+                  placeholder={`test.student@${NEU_EMAIL_DOMAIN}`}
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                />
+                <Field
+                  icon="lock-closed-outline"
+                  placeholder="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  autoComplete="password"
+                  textContentType="password"
+                  onSubmitEditing={handleTestLogin}
+                />
+              </View>
+
+              <Pressable
+                onPress={handleTestLogin}
+                disabled={loading !== null}
+                className="mt-6 h-12 w-40 items-center justify-center self-center rounded-full bg-brand-teal active:opacity-80">
+                {loading === 'test' ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text className="font-poppins text-base text-white">Login</Text>
+                )}
+              </Pressable>
+              <Text className="mt-3 text-center font-poppins text-xs text-zinc-500">
+                Only shown in development builds.
+              </Text>
+            </>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

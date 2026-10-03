@@ -1,6 +1,9 @@
 import { Redirect } from 'expo-router';
 
-// TODO(Step 5): send logged-in users to the home screen instead.
+import { useSession } from '@/hooks/use-session';
+
+// Entry point: send the user to the right screen for their sign-in state.
 export default function Index() {
-  return <Redirect href="/login" />;
+  const { session } = useSession();
+  return <Redirect href={session ? '/home' : '/login'} />;
 }

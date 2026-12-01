@@ -1,47 +1,76 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 
-import { isNeuEmail, NOT_NEU_MESSAGE, takeAuthErrorFromUrl } from './lib/auth'
+import { fetchProfile, type Profile } from './lib/profile'
 import { supabase } from './lib/supabase'
+import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
-import SignedInPage from './pages/SignedInPage'
 
-// Read before the first render so React StrictMode's double render can't lose it.
-const errorFromRedirect = takeAuthErrorFromUrl()
-
-// TODO(Step 5): add routing and show the dashboard based on the user's role.
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(supabase !== null)
-  const [authError, setAuthError] = useState<string | null>(errorFromRedirect)
+  const [sessionChecked, setSessionChecked] = useState(false)
+  const [loadedProfile, setLoadedProfile] = useState<Profile | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!supabase) return
-    const client = supabase
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setSessionChecked(true)
+    })
 
-    // Fires once right away with the saved session, then on every sign-in/out.
-    const { data } = client.auth.onAuthStateChange((_event, nextSession) => {
-      if (nextSession && !isNeuEmail(nextSession.user.email)) {
-        // Backup check for accounts made before the NEU-only hook was enabled.
-        // Supabase advises against awaiting auth calls inside this callback.
-        setAuthError(NOT_NEU_MESSAGE)
-        setTimeout(() => void client.auth.signOut(), 0)
-        setSession(null)
-      } else {
-        setSession(nextSession)
-      }
-      setLoading(false)
+    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession)
     })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (loading) {
+  const userId = session?.user.id
+  // Ignore a profile left over from a previous login.
+  const profile = loadedProfile?.id === userId ? loadedProfile : null
+
+  // Load the role whenever a different user logs in. Kept out of
+  // onAuthStateChange because Supabase calls inside it can deadlock.
+  useEffect(() => {
+    if (!userId) return
+
+    let cancelled = false
+    fetchProfile(userId)
+      .then(async (loaded) => {
+        if (cancelled) return
+        // Only officers and admins use the dashboard; students and professors use the mobile app.
+        if (!loaded || (loaded.role !== 'officer' && loaded.role !== 'admin')) {
+          setNotice(
+            loaded
+              ? 'This dashboard is for officers and admins. Students and professors use the NEU ORG mobile app.'
+              : 'Your account has no profile yet. Please contact the OSAS admin.',
+          )
+          await supabase.auth.signOut()
+          return
+        }
+        setLoadedProfile(loaded)
+      })
+      .catch(async (error: Error) => {
+        if (cancelled) return
+        setNotice(`Could not load your account: ${error.message}`)
+        await supabase.auth.signOut()
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+
+  if (!sessionChecked || (session && !profile)) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-surface text-sm text-zinc-600">
+      <main className="flex min-h-screen items-center justify-center bg-surface text-sm text-zinc-500">
         Loading…
       </main>
     )
   }
 
-  return session ? <SignedInPage session={session} /> : <LoginPage initialError={authError} />
+  if (!session || !profile) {
+    return <LoginPage notice={notice} onDismissNotice={() => setNotice(null)} />
+  }
+
+  return <DashboardPage profile={profile} />
 }

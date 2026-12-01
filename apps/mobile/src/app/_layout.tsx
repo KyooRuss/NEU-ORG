@@ -1,6 +1,9 @@
 import '../tailwind.css';
 
-import { BarlowCondensed_500Medium } from '@expo-google-fonts/barlow-condensed';
+import {
+  BarlowCondensed_500Medium,
+  BarlowCondensed_700Bold,
+} from '@expo-google-fonts/barlow-condensed';
 import {
   Poppins_300Light,
   Poppins_400Regular,
@@ -9,55 +12,47 @@ import {
   useFonts,
 } from '@expo-google-fonts/poppins';
 import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import * as NativeSplash from 'expo-splash-screen';
+import { useEffect, useState } from 'react';
 
-import { SessionProvider, useSession } from '@/hooks/use-session';
+import SplashScreen from '@/components/splash-screen';
+import { getFirstScreen } from '@/lib/initial-session';
 
-SplashScreen.preventAutoHideAsync();
+NativeSplash.preventAutoHideAsync();
 
 export default function RootLayout() {
-  return (
-    <SessionProvider>
-      <RootNavigator />
-    </SessionProvider>
-  );
-}
-
-function RootNavigator() {
-  const { session, loading } = useSession();
   const [fontsLoaded, fontError] = useFonts({
     Poppins_300Light,
     Poppins_400Regular,
     Poppins_500Medium,
     Poppins_600SemiBold,
     BarlowCondensed_500Medium,
+    BarlowCondensed_700Bold,
   });
-  const ready = (fontsLoaded || !!fontError) && !loading;
+  const fontsReady = fontsLoaded || fontError !== null;
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
 
   useEffect(() => {
-    if (ready) {
-      SplashScreen.hideAsync();
-    }
-  }, [ready]);
+    getFirstScreen().then(() => setSessionChecked(true));
+  }, []);
 
-  // Keep the splash screen up until fonts load and we know if the user is signed in.
-  if (!ready) {
+  // The NEU-ORG splash only renders once the fonts are ready, so its name never shows in
+  // the wrong font. It hides the phone's native splash once its logo is on screen.
+  if (!fontsReady) {
     return null;
   }
 
-  const signedIn = !!session;
-
-  // Signing in or out flips these guards, and Expo Router moves the user to
-  // the right screen automatically.
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="home" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false }} />
+      {!splashDone && (
+        <SplashScreen
+          ready={sessionChecked}
+          onShown={NativeSplash.hide}
+          onFinish={() => setSplashDone(true)}
+        />
+      )}
+    </>
   );
 }

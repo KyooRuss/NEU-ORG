@@ -1,9 +1,18 @@
 import { Redirect } from 'expo-router';
+import { useEffect, useState } from 'react';
 
-import { useSession } from '@/hooks/use-session';
+import { type FirstScreen, getFirstScreen } from '@/lib/initial-session';
 
-// Entry point: send the user to the right screen for their sign-in state.
+// Opens home when a login session is saved on the phone (or Terms if the student
+// hasn't accepted them yet), otherwise the login screen. The splash screen covers this.
 export default function Index() {
-  const { session } = useSession();
-  return <Redirect href={session ? '/home' : '/login'} />;
+  const [screen, setScreen] = useState<FirstScreen | null>(null);
+
+  useEffect(() => {
+    getFirstScreen().then(setScreen);
+  }, []);
+
+  if (screen === null) return null;
+
+  return <Redirect href={screen} />;
 }

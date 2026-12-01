@@ -10,14 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@expo-google-fonts/barlow-condensed": "^0.4.1",
-    "@expo-google-fonts/poppins": "^0.4.1",
+    "@huggingface/transformers": "^4.3.1",
     "@supabase/supabase-js": "^2.117.2",
     "@tailwindcss/vite": "^4.3.3",
-    "expo-router": "^57.0.24",
-    "expo-splash-screen": "^57.0.9",
     "lucide-react": "^1.48.0",
-    "react": "^19.3.0",
+    "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "tailwindcss": "^4.3.3"
   },

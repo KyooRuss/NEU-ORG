@@ -61,6 +61,7 @@ export default function AssessmentScreen() {
   const insets = useSafeAreaInsets();
   const [options, setOptions] = useState<AssessmentOptions | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [studentNo, setStudentNo] = useState('');
   const [lastName, setLastName] = useState('');
   const [firstName, setFirstName] = useState('');
   const [department, setDepartment] = useState<string | null>(null);
@@ -80,6 +81,7 @@ export default function AssessmentScreen() {
           router.replace('/home');
           return;
         }
+        setStudentNo(profile?.student_no ?? '');
         const name = splitFullName(profile?.full_name ?? null);
         setFirstName(name.firstName);
         setLastName(name.lastName);
@@ -92,6 +94,9 @@ export default function AssessmentScreen() {
   }, []);
 
   function problem() {
+    if (!/^\d{2}-\d{5}-\d{3}$/.test(studentNo.trim())) {
+      return 'Enter your student number in the format NN-NNNNN-NNN (for example, 23-13266-431).';
+    }
     if (!lastName.trim() || !firstName.trim()) return 'Enter your last and first name.';
     if (!department) return 'Choose your program.';
     if (!yearLevel) return 'Choose your year level.';
@@ -107,6 +112,7 @@ export default function AssessmentScreen() {
     setSaving(true);
     try {
       await saveAssessment({
+        studentNo: studentNo.trim(),
         firstName,
         lastName,
         department,
@@ -158,6 +164,19 @@ export default function AssessmentScreen() {
           </LinearGradient>
 
           <View className="mt-6 gap-4">
+            <Labeled label="Student No.">
+              <Input
+                value={studentNo}
+                onChangeText={(value) => {
+                  setStudentNo(value);
+                  setError(null);
+                }}
+                placeholder="Enter your student number (e.g. 23-13266-431)"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </Labeled>
+
             <View className="flex-row gap-3">
               <Labeled label="Last Name" className="flex-1">
                 <Input value={lastName} onChangeText={setLastName} placeholder="Enter your last name" autoComplete="family-name" />

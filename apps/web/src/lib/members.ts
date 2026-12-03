@@ -9,7 +9,7 @@ export type Member = {
   profile_id: string
   name: string
   email: string
-  // "2022-00002", or null until it's filled in on the profile.
+  // "22-13266-431", or null until it's filled in on the profile.
   student_no: string | null
   year_level: number | null
   // From their accepted application, e.g. "BS Computer Science". Null if there isn't one.

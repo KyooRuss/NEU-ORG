@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
@@ -31,7 +31,7 @@ import {
   signInErrorMessage,
   verifyCode,
 } from '@/lib/auth';
-import { fetchProfile, type Profile } from '@/lib/profile';
+import { accountStatusMessage, fetchProfile, type Profile } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 import { nextScreen } from '@/lib/onboarding';
 
@@ -55,6 +55,7 @@ type Feedback = { kind: 'error' | 'success'; message: string };
 // 6-digit code is emailed to the NEU address, and entering it signs the
 // student in (see lib/auth.ts). "Forgot password?" works the same way.
 export default function LoginScreen() {
+  const { accountStatus: initialAccountStatus } = useLocalSearchParams<{ accountStatus?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -64,7 +65,12 @@ export default function LoginScreen() {
   const [code, setCode] = useState('');
   const [newPassword, setNewPasswordText] = useState('');
   const [cooldown, setCooldown] = useState(0);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(() => {
+    if (initialAccountStatus === 'suspended' || initialAccountStatus === 'inactive') {
+      return { kind: 'error', message: accountStatusMessage(initialAccountStatus) };
+    }
+    return null;
+  });
 
   const { width, height } = useWindowDimensions();
   // Room for the notch / status bar and the phone's bottom bar.
@@ -412,6 +418,11 @@ async function finishSignIn(userId: string): Promise<string | null> {
     return profile
       ? 'Admin accounts use the NEU ORG web dashboard.'
       : 'Your account has no profile yet. Please contact the OSAS admin.';
+  }
+
+  if (profile.status !== 'active') {
+    await supabase.auth.signOut();
+    return accountStatusMessage(profile.status);
   }
 
   router.replace(nextScreen(profile));

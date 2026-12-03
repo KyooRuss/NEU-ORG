@@ -14,6 +14,7 @@ export type Student = {
   student_no: string | null
   name: string
   email: string
+  department: string | null
   year_level: number | null
   status: AccountStatus
   // When the student was moved to Trash, or null.
@@ -49,6 +50,11 @@ function createSampleStore(): Student[] {
     student_no,
     name,
     email: `student${Number(student_no.slice(-5))}@orgfinder.com`,
+    department: [
+      'College of Informatics & Computing Studies',
+      'College of Engineering & Architecture',
+      'College of Arts and Sciences',
+    ][Number(student_no.slice(-1)) % 3],
     year_level,
     status,
     archived_at: null,
@@ -82,7 +88,7 @@ export async function fetchStudents(archived = false): Promise<Student[]> {
   if (!sampleStore) {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, student_no, full_name, email, year_level, status, archived_at, created_at')
+      .select('id, student_no, full_name, email, department, year_level, status, archived_at, created_at')
       .eq('role', 'student')
       // Professors have the student role too; they have their own page.
       .eq('is_professor', false)

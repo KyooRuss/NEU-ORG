@@ -65,12 +65,14 @@ const accounts = [
     email: 'professor@neuorg.test',
     fullName: 'Dr. Ramon Castillo',
     role: 'professor',
+    professorNo: '23-19001-001',
     department: 'College of Informatics & Computing Studies',
   },
   {
     email: 'professor2@neuorg.test',
     fullName: 'Prof. Liza Navarro',
     role: 'professor',
+    professorNo: '23-19002-002',
     department: 'College of Accountancy',
   },
 ];
@@ -125,6 +127,7 @@ for (const account of accounts) {
       role: account.role === 'admin' ? 'admin' : 'student',
       full_name: account.fullName,
       student_no: account.studentNo ?? null,
+      professor_no: account.professorNo ?? null,
       year_level: account.yearLevel ?? null,
       is_professor: account.role === 'professor',
       department: account.department ?? null,

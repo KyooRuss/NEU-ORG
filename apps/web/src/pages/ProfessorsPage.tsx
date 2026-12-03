@@ -1,4 +1,4 @@
-import { Plus, Search, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -49,6 +49,8 @@ export default function ProfessorsPage() {
   // Emails added as professors that haven't signed in yet.
   const [invites, setInvites] = useState<ProfessorInvite[]>([])
   const [adding, setAdding] = useState(false)
+  const [editingProfessor, setEditingProfessor] = useState<Professor | null>(null)
+  const [editingInvite, setEditingInvite] = useState<ProfessorInvite | null>(null)
   // The invite about to be cancelled.
   const [cancelling, setCancelling] = useState<ProfessorInvite | null>(null)
   // What happened after adding a professor, shown above the table.
@@ -80,7 +82,7 @@ export default function ProfessorsPage() {
   const shown = (professors ?? []).filter(
     (professor) =>
       (!search ||
-        [professor.name, professor.email].some((text) =>
+        [professor.professor_no ?? '', professor.name, professor.email].some((text) =>
           text.toLowerCase().includes(search),
         )) &&
       (!filters.status || (professor.status === 'active') === (filters.status === 'active')) &&
@@ -112,7 +114,7 @@ export default function ProfessorsPage() {
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search name or email address"
+                placeholder="Search professor no., name or email address"
                 className={`w-full pr-4 pl-9 placeholder:text-zinc-500 ${fieldClass}`}
               />
             </label>
@@ -181,9 +183,12 @@ export default function ProfessorsPage() {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="border-y border-zinc-200 bg-surface text-xs tracking-wide text-zinc-500 uppercase">
               <tr>
+                <th scope="col" className="px-6 py-3 text-center font-medium">
+                  Professor No.
+                </th>
                 <th scope="col" className="px-6 py-3 font-medium">
                   Name
                 </th>
@@ -204,6 +209,9 @@ export default function ProfessorsPage() {
             <tbody className="divide-y divide-zinc-100">
               {shown.map((professor) => (
                 <tr key={professor.id} className="transition hover:bg-surface/60">
+                  <td className="px-6 py-4 text-center font-medium text-zinc-700 tabular-nums">
+                    {professor.professor_no ?? '—'}
+                  </td>
                   <td className="px-6 py-4 font-medium text-brand-navy">{professor.name}</td>
                   <td className="px-6 py-4 text-center text-zinc-700">{professor.department ?? '—'}</td>
                   <td className="px-6 py-4 text-center text-zinc-700">{professor.email}</td>
@@ -219,6 +227,12 @@ export default function ProfessorsPage() {
                         onToggle={() => setToggling(professor)}
                       />
                       <IconButton
+                        icon={Pencil}
+                        label={`Edit ${professor.name}`}
+                        colored
+                        onClick={() => setEditingProfessor(professor)}
+                      />
+                      <IconButton
                         icon={Trash2}
                         label={`Move ${professor.name} to Trash`}
                         danger
@@ -231,7 +245,7 @@ export default function ProfessorsPage() {
               ))}
               <StatusRow
                 what="professors"
-                columns={5}
+                columns={6}
                 loading={professors === null && !loadError}
                 error={loadError}
                 onRetry={() => setReloadKey((key) => key + 1)}
@@ -260,7 +274,14 @@ export default function ProfessorsPage() {
             {invites.map((invite) => (
               <li key={invite.email} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-6 py-3 text-sm">
                 <span className="min-w-0 flex-1 truncate text-brand-navy">{invite.email}</span>
+                <span className="text-zinc-600">{invite.professor_no ?? '—'}</span>
                 <span className="text-zinc-600">{invite.department}</span>
+                <IconButton
+                  icon={Pencil}
+                  label={`Edit invite for ${invite.email}`}
+                  colored
+                  onClick={() => setEditingInvite(invite)}
+                />
                 <button
                   type="button"
                   onClick={() => setCancelling(invite)}
@@ -274,15 +295,24 @@ export default function ProfessorsPage() {
         </section>
       )}
 
-      {adding && (
+      {(adding || editingProfessor || editingInvite) && (
         <ProfessorFormModal
-          onClose={() => setAdding(false)}
+          professor={editingProfessor ?? undefined}
+          invite={editingInvite ?? undefined}
+          onClose={() => {
+            setAdding(false)
+            setEditingProfessor(null)
+            setEditingInvite(null)
+          }}
           onSaved={(result, email) => {
-            setMessage(
-              result === 'linked'
-                ? `${email} is now a professor.`
-                : `${email} is invited. They’ll become a professor the first time they sign in.`,
-            )
+            const editing = !!editingProfessor || !!editingInvite
+            setMessage(result === 'invited'
+              ? editing
+                ? `${email}'s invitation was updated.`
+                : `${email} is invited. They’ll become a professor the first time they sign in.`
+              : editing
+                ? `${email}'s professor details were updated.`
+                : `${email} is now a professor.`)
             setReloadKey((key) => key + 1)
           }}
         />

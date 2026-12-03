@@ -33,8 +33,8 @@ const ICONS: Record<NotificationKind, { name: keyof typeof Ionicons.glyphMap; co
   rate: { name: 'star-outline', color: '#B45309', background: '#FEF3C7' },
 };
 
-// Memorandums, announcements, new events, application results and reminders.
-// Memorandums come first, then ones from the student's organizations.
+// Organization notices, department announcements, university announcements,
+// memorandums, and other organization events.
 // Styled with StyleSheet so every spacing and color applies the same on web and phones.
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
@@ -89,13 +89,25 @@ export default function NotificationsScreen() {
   );
 
   const sections = useMemo(() => {
-    // Memorandums aren't from an organization, so they get their own group on top.
-    const memos = (items ?? []).filter((item) => item.kind === 'memo');
-    const mine = (items ?? []).filter((item) => item.kind !== 'memo' && item.mine);
-    const others = (items ?? []).filter((item) => item.kind !== 'memo' && !item.mine);
+    const allItems = items ?? [];
+    const organizationItems = allItems.filter(
+      (item) =>
+        item.kind !== 'memo' &&
+        (item.kind === 'announcement' ? item.announcementAudience === 'organization' : item.mine),
+    );
+    const departmentAnnouncements = allItems.filter(
+      (item) => item.kind === 'announcement' && item.announcementAudience === 'department',
+    );
+    const universityAnnouncements = allItems.filter(
+      (item) => item.kind === 'announcement' && item.announcementAudience === 'university',
+    );
+    const memos = allItems.filter((item) => item.kind === 'memo');
+    const others = allItems.filter((item) => item.kind !== 'memo' && item.kind !== 'announcement' && !item.mine);
     return [
+      { title: 'My Organizations', data: organizationItems },
+      { title: 'My Department', data: departmentAnnouncements },
+      { title: 'University Wide', data: universityAnnouncements },
       { title: 'Memorandums', data: memos },
-      { title: 'My Organizations', data: mine },
       { title: 'Other Organizations', data: others },
     ].filter((section) => section.data.length > 0);
   }, [items]);
@@ -122,7 +134,7 @@ export default function NotificationsScreen() {
 
   function emptyText() {
     if (loadError) return "Notifications couldn't load. Check your connection and pull down to try again.";
-    return 'No notifications yet. Announcements and new events from organizations will show up here.';
+    return 'No notifications yet. Organization, department, and university announcements, plus event updates, will show up here.';
   }
 
   return (

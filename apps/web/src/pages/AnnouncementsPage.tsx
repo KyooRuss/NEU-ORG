@@ -116,7 +116,7 @@ export default function AnnouncementsPage({
       <PageBanner>
         <h1 className="truncate text-2xl font-bold">Announcement</h1>
         <p className="mt-1 text-sm text-white/90">
-          Create and manage announcements for students and organization members.
+          Create announcements for organization members, their department, or the whole university.
         </p>
       </PageBanner>
 

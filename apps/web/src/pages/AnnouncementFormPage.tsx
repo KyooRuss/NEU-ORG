@@ -9,7 +9,7 @@ import {
   createAnnouncement,
   updateAnnouncement,
 } from '../lib/announcements'
-import type { Organization } from '../lib/organizations'
+import { UNIVERSITY_WIDE, type Organization } from '../lib/organizations'
 
 const fieldClass =
   'mt-2 w-full rounded-xl border border-zinc-200 bg-[#f4f7fb] px-4 py-3 text-sm text-zinc-800 outline-none placeholder:text-zinc-500 focus:border-brand-blue/50 focus:ring-2 focus:ring-brand-blue/20'
@@ -23,7 +23,7 @@ export default function AnnouncementFormPage({
   onCancel,
   onSaved,
 }: {
-  organization: Pick<Organization, 'id' | 'name'>
+  organization: Pick<Organization, 'id' | 'name' | 'department'>
   announcement?: Announcement
   onCancel: () => void
   onSaved: () => void
@@ -34,10 +34,15 @@ export default function AnnouncementFormPage({
   const [audience, setAudience] = useState<AnnouncementAudience | null>(announcement?.audience ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const availableAudiences = ANNOUNCEMENT_AUDIENCES.filter(
+    ({ value }) => value !== 'department' || organization.department !== UNIVERSITY_WIDE,
+  )
 
   // The first thing still wrong with the form, in the order the fields appear.
   function findProblem() {
-    if (!audience) return 'Choose who the announcement is for: University Wide or Department-only.'
+    if (!audience || !availableAudiences.some((option) => option.value === audience)) {
+      return 'Choose who the announcement is for: Organization Members, Department Only, or University Wide.'
+    }
     if (!date) return 'Choose the date of the announcement.'
     if (!title.trim()) return 'Enter the announcement title.'
     if (!description.trim()) return 'Write a description of the announcement.'
@@ -98,7 +103,7 @@ export default function AnnouncementFormPage({
               </label>
               <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
                 <legend className="sr-only">Audience</legend>
-                {ANNOUNCEMENT_AUDIENCES.map(({ value, label }) => (
+                {availableAudiences.map(({ value, label }) => (
                   <label key={value} className="flex items-center gap-2 text-sm text-zinc-600">
                     <input
                       type="radio"
@@ -112,6 +117,11 @@ export default function AnnouncementFormPage({
                 ))}
               </fieldset>
             </div>
+            {organization.department === UNIVERSITY_WIDE && (
+              <p className="mt-2 text-xs text-zinc-500">
+                Department-only announcements are unavailable because this organization is listed as University Wide.
+              </p>
+            )}
             <input
               id="announcement-date"
               type="date"

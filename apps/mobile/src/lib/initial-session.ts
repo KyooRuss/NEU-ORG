@@ -4,7 +4,10 @@ import { nextScreen, type StudentScreen } from './onboarding';
 import { fetchProfile } from './profile';
 import { supabase } from './supabase';
 
-export type FirstScreen = '/login' | StudentScreen;
+export type FirstScreen =
+  | '/login'
+  | StudentScreen
+  | { pathname: '/login'; params: { accountStatus: 'suspended' | 'inactive' } };
 
 let check: Promise<FirstScreen> | null = null;
 
@@ -30,6 +33,10 @@ async function decideFirstScreen(): Promise<FirstScreen> {
     if (!profile || profile.role === 'admin') {
       await supabase.auth.signOut();
       return '/login';
+    }
+    if (profile.status !== 'active') {
+      await supabase.auth.signOut();
+      return { pathname: '/login', params: { accountStatus: profile.status } };
     }
     return nextScreen(profile);
   } catch {

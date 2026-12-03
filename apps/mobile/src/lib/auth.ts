@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
+import { accountStatusMessage, fetchProfile, type Profile } from './profile';
 import { supabase } from './supabase';
 
 // Signing in, two ways that end the same: email + password, or "Continue with
@@ -78,6 +79,21 @@ export async function passwordStep(
   const signIn = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
   if (!signIn.error) {
     if (__DEV__ && !isSchoolEmail(cleanEmail)) return { userId: signIn.data.user.id };
+    let profile: Profile | null;
+    try {
+      profile = await fetchProfile(signIn.data.user.id);
+    } catch (error) {
+      await supabase.auth.signOut({ scope: 'local' });
+      throw error;
+    }
+    if (!profile || profile.status !== 'active') {
+      await supabase.auth.signOut({ scope: 'local' });
+      throw new Error(
+        profile
+          ? accountStatusMessage(profile.status)
+          : 'Your account has no profile yet. Please contact the OSAS admin.',
+      );
+    }
     // The password found the account; the emailed code is what signs them in.
     await supabase.auth.signOut({ scope: 'local' });
     await sendCode(cleanEmail, 'email');

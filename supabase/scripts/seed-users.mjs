@@ -1,6 +1,5 @@
 // Creates (or resets) the demo data: a few organizations, one admin, presidents
-// linked to those organizations, students with student numbers, and professors
-// with professor numbers.
+// linked to those organizations, students with student numbers, and professors.
 // Run from the project root with: npm run seed:users
 // Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the three SEED_*_PASSWORD values in the root .env.
 // Every demo account of a role shares that role's password. SEED_PROFESSOR_PASSWORD is
@@ -60,20 +59,18 @@ const accounts = [
     yearLevel: 2,
     status: 'suspended',
   },
-  // Professors have the "student" role in the database; their professor number puts
-  // them on Users > Professors instead of Students.
+  // Professors have the "student" role in the database and are identified by
+  // profiles.is_professor.
   {
     email: 'professor@neuorg.test',
     fullName: 'Dr. Ramon Castillo',
     role: 'professor',
-    professorNo: 'P0001',
     department: 'College of Informatics & Computing Studies',
   },
   {
     email: 'professor2@neuorg.test',
     fullName: 'Prof. Liza Navarro',
     role: 'professor',
-    professorNo: 'P0002',
     department: 'College of Accountancy',
   },
 ];
@@ -129,7 +126,7 @@ for (const account of accounts) {
       full_name: account.fullName,
       student_no: account.studentNo ?? null,
       year_level: account.yearLevel ?? null,
-      professor_no: account.professorNo ?? null,
+      is_professor: account.role === 'professor',
       department: account.department ?? null,
       status: account.status ?? 'active',
     })

@@ -1,10 +1,11 @@
 import { supabase } from './supabase'
 
-export type AnnouncementAudience = 'university' | 'department'
+export type AnnouncementAudience = 'organization' | 'department' | 'university'
 
 export const ANNOUNCEMENT_AUDIENCES: { value: AnnouncementAudience; label: string }[] = [
+  { value: 'organization', label: 'Organization Members' },
+  { value: 'department', label: 'Department Only' },
   { value: 'university', label: 'University Wide' },
-  { value: 'department', label: 'Department-only' },
 ]
 
 export type Announcement = {

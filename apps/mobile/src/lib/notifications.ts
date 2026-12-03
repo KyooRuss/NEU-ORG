@@ -15,11 +15,14 @@ const RATE_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
 
 export type NotificationKind = 'memo' | 'announcement' | 'event' | 'accepted' | 'declined' | 'reminder' | 'rate';
+export type AnnouncementAudience = 'organization' | 'department' | 'university';
 
 export type NotificationItem = {
   // Unique, and what's saved when it's read, e.g. "announcement:<id>".
   key: string;
   kind: NotificationKind;
+  // Set only for announcement notifications so the feed can group by audience.
+  announcementAudience?: AnnouncementAudience;
   // From one of the student's organizations, or about their own application.
   mine: boolean;
   title: string;
@@ -61,11 +64,11 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
   const { memberOrgIds, ratedEventIds } = await fetchEventContext(profileId);
   const myOrgs = [...memberOrgIds];
 
-  // The database only returns the announcements the student may see:
-  // university-wide ones, plus members-only ones from their organizations.
+  // Row-level security returns university-wide, matching-department, and
+  // organization-member announcements the user is allowed to read.
   const announcements = supabase
     .from('announcements')
-    .select('id, title, description, created_at, organizations(id, name)')
+    .select('id, title, description, audience, created_at, organizations(id, name)')
     .gte('created_at', since);
   const newEvents = supabase
     .from('events')
@@ -127,12 +130,14 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
     id: string;
     title: string;
     description: string;
+    audience: AnnouncementAudience;
     created_at: string;
     organizations: OrgRef;
   }[]) {
     items.push({
       key: `announcement:${row.id}`,
       kind: 'announcement',
+      announcementAudience: row.audience,
       mine: !!row.organizations && memberOrgIds.has(row.organizations.id),
       title: `${orgName(row.organizations)}: ${row.title}`,
       body: row.description,
@@ -175,7 +180,7 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
         ? `You’re now a member of ${orgName(row.organizations)}!`
         : `Your application to ${orgName(row.organizations)} wasn’t accepted this time.`,
       body: accepted
-        ? 'Welcome! Their events and announcements will show up under My Organizations.'
+        ? 'Welcome! Their member updates and events will show up under My Organizations.'
         : 'You can apply again the next time they open recruitment.',
       at: new Date(row.decided_at),
       target: { organization: row.organizations?.id ?? '' },
@@ -221,8 +226,7 @@ export type Announcement = {
   id: string;
   title: string;
   description: string;
-  // "university" for everyone, "department" for the organization's members only.
-  audience: 'university' | 'department';
+  audience: AnnouncementAudience;
   // The date the officer chose as "Date Posted".
   date: Date;
   org: { id: string; name: string; logoUrl: string | null };
@@ -241,7 +245,7 @@ export async function fetchAnnouncement(id: string): Promise<Announcement | null
     id: string;
     title: string;
     description: string;
-    audience: 'university' | 'department';
+    audience: AnnouncementAudience;
     announcement_date: string;
     organizations: { id: string; name: string; logo_path: string | null } | null;
   };

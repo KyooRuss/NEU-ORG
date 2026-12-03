@@ -99,7 +99,11 @@ export default function AnnouncementScreen() {
                     styles.tagText,
                     announcement.audience === 'university' ? styles.tagAllText : styles.tagMembersText,
                   ]}>
-                  {announcement.audience === 'university' ? 'University Wide' : 'Members only'}
+                  {announcement.audience === 'university'
+                    ? 'University Wide'
+                    : announcement.audience === 'department'
+                      ? 'Department Only'
+                      : 'Members only'}
                 </Text>
               </View>
             </View>

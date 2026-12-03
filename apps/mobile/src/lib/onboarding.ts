@@ -8,6 +8,7 @@ export type StudentScreen = '/terms' | '/assessment' | '/home';
 // Profile Assessment, then home. Each step is shown only until it's done.
 export function nextScreen(profile: Profile): StudentScreen {
   if (needsTermsAcceptance(profile)) return '/terms';
+  if (profile.is_professor) return '/home';
   if (!profile.assessment_completed_at) return '/assessment';
   return '/home';
 }

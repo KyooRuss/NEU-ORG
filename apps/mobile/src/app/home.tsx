@@ -96,13 +96,17 @@ export default function HomeScreen() {
       }
       setUserId(data.session.user.id);
       fetchProfile(data.session.user.id)
-        .then((loaded) => active && setProfile(loaded))
+        .then((loaded) => {
+          if (!active) return;
+          setProfile(loaded);
+          if (loaded?.is_professor) return;
+          fetchRecommendations()
+            .then((items) => active && setRecommendations(items))
+            .catch(() => active && setLoadError(true));
+        })
         .catch(() => {
           // Keep the generic greeting if the profile can't be loaded.
         });
-      fetchRecommendations()
-        .then((loaded) => active && setRecommendations(loaded))
-        .catch(() => active && setLoadError(true));
       fetchMemorandums(MEMO_PREVIEW)
         .then((loaded) => active && setMemos(loaded))
         .catch(() => {
@@ -236,23 +240,26 @@ export default function HomeScreen() {
               </>
             )}
 
-            <Text style={[styles.sectionTitle, memos.length > 0 && styles.nextSection]}>Recommended For You</Text>
-            <Text style={styles.sectionSubtitle}>Based on your profile and interests</Text>
+            {profile && !profile.is_professor && (
+              <>
+                <Text style={[styles.sectionTitle, memos.length > 0 && styles.nextSection]}>Recommended For You</Text>
+                <Text style={styles.sectionSubtitle}>Based on your profile and interests</Text>
 
-            {recommendations === null && !loadError && (
-              <ActivityIndicator style={styles.loading} color="#3549D6" />
-            )}
-            {loadError && (
-              <Notice text="Recommendations couldn't load. Check your connection and open the app again." />
-            )}
-            {recommendations?.length === 0 && (
-              <Notice text="No matches yet. As more organizations join NEU-ORG, recommendations based on your interests will show up here." />
-            )}
-            <View style={styles.cards}>
-              {recommendations?.map((org) => (
-                <OrgCard key={org.id} org={org} subtitle={org.reason} showOpen />
-              ))}
-            </View>
+                {recommendations === null && !loadError && (
+                  <ActivityIndicator style={styles.loading} color="#3549D6" />
+                )}
+                {loadError && (
+                  <Notice text="Recommendations couldn't load. Check your connection and open the app again." />
+                )}
+                {recommendations?.length === 0 && (
+                  <Notice text="No matches yet. As more organizations join NEU-ORG, recommendations based on your interests will show up here." />
+                )}
+                <View style={styles.cards}>
+                  {recommendations?.map((org) => (
+                    <OrgCard key={org.id} org={org} subtitle={org.reason} showOpen />
+                  ))}
+                </View>
+            </>)}
 
             {myOrgs.length > 0 && (
               <>

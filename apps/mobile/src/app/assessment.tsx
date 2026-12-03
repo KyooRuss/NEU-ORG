@@ -76,6 +76,10 @@ export default function AssessmentScreen() {
         const [loaded, { data }] = await Promise.all([fetchAssessmentOptions(), supabase.auth.getUser()]);
         // Start from the account name; the student can correct it.
         const profile = data.user ? await fetchProfile(data.user.id) : null;
+        if (profile?.is_professor) {
+          router.replace('/home');
+          return;
+        }
         const name = splitFullName(profile?.full_name ?? null);
         setFirstName(name.firstName);
         setLastName(name.lastName);

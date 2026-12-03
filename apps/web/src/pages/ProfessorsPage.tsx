@@ -239,7 +239,7 @@ export default function ProfessorsPage() {
                   professors !== null && shown.length === 0
                     ? narrowed
                       ? 'No professors match your search or filters.'
-                      : 'No professors yet. Click “Add Professor”, or mark someone on the Students page.'
+                      : 'No professors yet. Click “Add Professor” to add one.'
                     : null
                 }
               />

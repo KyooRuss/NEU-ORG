@@ -6,6 +6,7 @@ export type Professor = {
   id: string
   name: string
   email: string
+  professor_no: string | null
   // A college from COLLEGES, or null until it's filled in.
   department: string | null
   status: AccountStatus
@@ -34,6 +35,7 @@ function createSampleStore(): Professor[] {
     id: crypto.randomUUID(),
     name,
     email: `${name.toLowerCase().replace(/[^a-z]+/g, '.').replace(/^\.|\.$/g, '')}@neu.edu.ph`,
+    professor_no: null,
     department,
     status,
     archived_at: null,
@@ -67,7 +69,7 @@ export async function fetchProfessors(archived = false): Promise<Professor[]> {
   if (!sampleStore) {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, email, department, status, archived_at, created_at')
+      .select('id, full_name, email, professor_no, department, status, archived_at, created_at')
       .eq('is_professor', true)
       .neq('role', 'admin')
       .filter('archived_at', archived ? 'not.is' : 'is', null)
@@ -160,18 +162,35 @@ export async function deleteProfessor(id: string) {
 // An email OSAS added as a professor that hasn't signed in yet.
 export type ProfessorInvite = {
   email: string
+  professor_no: string | null
   department: string
   created_at: string
 }
 
 // Makes the account with this email a professor ('linked'), or, when the email
 // has no account yet, invites it so it becomes one on its first sign-in ('invited').
-export async function addProfessor(email: string, department: string): Promise<'linked' | 'invited'> {
+export async function addProfessor(
+  email: string,
+  department: string,
+  professorNo: string,
+): Promise<'linked' | 'invited'> {
   if (sampleStore) {
+    const cleanEmail = email.trim().toLowerCase()
+    const existing = sampleStore.find((professor) => professor.email.toLowerCase() === cleanEmail)
+    if (sampleStore.some((professor) => professor.professor_no === professorNo && professor.id !== existing?.id)) {
+      throw new Error('This professor number is already assigned to another professor.')
+    }
+    if (existing) {
+      existing.professor_no = professorNo
+      existing.department = department
+      return 'linked'
+    }
+
     sampleStore.push({
       id: crypto.randomUUID(),
       name: email.trim(),
       email: email.trim().toLowerCase(),
+      professor_no: professorNo,
       department,
       status: 'active',
       archived_at: null,
@@ -183,6 +202,7 @@ export async function addProfessor(email: string, department: string): Promise<'
   const { data, error } = await supabase.rpc('add_professor', {
     target_email: email,
     new_department: department,
+    new_professor_no: professorNo,
   })
   if (error) throw new Error(error.message)
   return data === 'invited' ? 'invited' : 'linked'
@@ -195,7 +215,7 @@ export async function fetchProfessorInvites(): Promise<ProfessorInvite[]> {
 
   const { data, error } = await supabase
     .from('professor_invites')
-    .select('email, department, created_at')
+    .select('email, professor_no, department, created_at')
     .order('created_at')
   if (error) {
     // PGRST205: table not in PostgREST's schema cache. 42P01: table doesn't exist.

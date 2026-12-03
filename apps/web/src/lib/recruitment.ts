@@ -9,7 +9,7 @@ export type Application = {
   profile_id: string
   name: string
   email: string
-  // "2022-00002", or null until it's filled in on the profile.
+  // "22-13266-431", or null until it's filled in on the profile.
   student_no: string | null
   year_level: number | null
   // From the application form: "BS Computer Science"
@@ -60,7 +60,7 @@ function createSampleApplications(organizationId: string): Application[] {
     organization_id: organizationId,
     profile_id: crypto.randomUUID(),
     name,
-    email: `student${Number(student_no.slice(-5))}@orgfinder.com`,
+    email: `student${Number(student_no.slice(-3))}@orgfinder.com`,
     student_no,
     year_level,
     program,
@@ -69,9 +69,9 @@ function createSampleApplications(organizationId: string): Application[] {
   })
 
   return [
-    sample('Juan Dela Cruz', '2022-00002', 2, 'BS Computer Science', 3),
-    sample('Ana Reyes', '2023-00003', 4, 'BS Information Technology', 2),
-    sample('Paolo Ramos', '2024-00005', 1, 'BS Accountancy', 0),
+    sample('Juan Dela Cruz', '22-00002-002', 2, 'BS Computer Science', 3),
+    sample('Ana Reyes', '23-00003-003', 4, 'BS Information Technology', 2),
+    sample('Paolo Ramos', '24-00005-005', 1, 'BS Accountancy', 0),
   ]
 }
 

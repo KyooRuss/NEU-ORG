@@ -39,6 +39,7 @@ export type PickKind = 'interest' | 'skill' | 'activity';
 export type AssessmentOptions = Record<PickKind, string[]>;
 
 export type Assessment = {
+  studentNo: string;
   firstName: string;
   lastName: string;
   department: string;
@@ -71,6 +72,7 @@ export async function fetchAssessmentOptions(): Promise<AssessmentOptions> {
 
 export async function saveAssessment(assessment: Assessment) {
   const { error } = await supabase.rpc('save_profile_assessment', {
+    p_student_no: assessment.studentNo,
     p_first_name: assessment.firstName,
     p_last_name: assessment.lastName,
     p_department: assessment.department,

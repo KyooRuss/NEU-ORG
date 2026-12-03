@@ -10,7 +10,7 @@ export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
 
 export type Student = {
   id: string
-  // "2022-00002", or null until it's filled in.
+  // "22-13266-431", or null until it's filled in.
   student_no: string | null
   name: string
   email: string
@@ -49,7 +49,7 @@ function createSampleStore(): Student[] {
     id: crypto.randomUUID(),
     student_no,
     name,
-    email: `student${Number(student_no.slice(-5))}@orgfinder.com`,
+    email: `student${Number(student_no.slice(-3))}@orgfinder.com`,
     department: [
       'College of Informatics & Computing Studies',
       'College of Engineering & Architecture',
@@ -62,12 +62,12 @@ function createSampleStore(): Student[] {
   })
 
   return [
-    sample('2021-00001', 'Mark Villanueva', 4),
-    sample('2022-00002', 'Juan dela Cruz', 2),
-    sample('2023-00003', 'Ana Reyes', 4),
-    sample('2023-00004', 'Bea Gonzales', 3, 'suspended'),
-    sample('2024-00005', 'Paolo Ramos', 1),
-    sample('2022-00006', 'Kristine Lim', 3, 'inactive'),
+    sample('21-00001-001', 'Mark Villanueva', 4),
+    sample('22-00002-002', 'Juan dela Cruz', 2),
+    sample('23-00003-003', 'Ana Reyes', 4),
+    sample('23-00004-004', 'Bea Gonzales', 3, 'suspended'),
+    sample('24-00005-005', 'Paolo Ramos', 1),
+    sample('22-00006-006', 'Kristine Lim', 3, 'inactive'),
   ]
 }
 

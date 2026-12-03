@@ -7,6 +7,7 @@ import IconButton from '../components/IconButton'
 import { StatusRow } from '../components/OrganizationsOverview'
 import ProfessorFormModal from '../components/ProfessorFormModal'
 import StatusSwitch from '../components/StatusSwitch'
+import { COLLEGES } from '../lib/organizations'
 import {
   ACCOUNT_STATUS_LABELS,
   type AccountStatus,
@@ -18,9 +19,9 @@ import {
   YEAR_LEVELS,
 } from '../lib/students'
 
-type Filters = { status: AccountStatus | ''; yearLevel: string }
+type Filters = { status: AccountStatus | ''; yearLevel: string; department: string }
 
-const NO_FILTERS: Filters = { status: '', yearLevel: '' }
+const NO_FILTERS: Filters = { status: '', yearLevel: '', department: '' }
 
 const fieldClass =
   'rounded-full bg-field py-2 text-sm text-zinc-800 outline-none focus:ring-2 focus:ring-brand-blue/40'
@@ -64,9 +65,10 @@ export default function StudentsPage() {
           text.toLowerCase().includes(search),
         )) &&
       (!filters.status || student.status === filters.status) &&
-      (!filters.yearLevel || student.year_level === Number(filters.yearLevel)),
+      (!filters.yearLevel || student.year_level === Number(filters.yearLevel)) &&
+      (!filters.department || student.department === filters.department),
   )
-  const filtering = !!filters.status || !!filters.yearLevel
+  const filtering = !!filters.status || !!filters.yearLevel || !!filters.department
   const narrowed = !!search || filtering
 
   return (
@@ -96,7 +98,22 @@ export default function StudentsPage() {
               />
             </label>
             {/* One pick per section; the menu stays open so both can be set. */}
-            <FilterMenu label="Filter by year level or status" active={filtering}>
+            <FilterMenu label="Filter by department, year level or status" active={filtering}>
+              <FilterSection title="Department / Course">
+                <FilterOption
+                  label="All Departments"
+                  selected={!filters.department}
+                  onSelect={() => setFilters({ ...filters, department: '' })}
+                />
+                {COLLEGES.map((college) => (
+                  <FilterOption
+                    key={college}
+                    label={college}
+                    selected={filters.department === college}
+                    onSelect={() => setFilters({ ...filters, department: college })}
+                  />
+                ))}
+              </FilterSection>
               <FilterSection title="Year Level">
                 <FilterOption
                   label="All Year Levels"
@@ -150,6 +167,9 @@ export default function StudentsPage() {
                   Name
                 </th>
                 <th scope="col" className="px-6 py-3 text-center font-medium">
+                  Department / Course
+                </th>
+                <th scope="col" className="px-6 py-3 text-center font-medium">
                   Year Level
                 </th>
                 <th scope="col" className="px-6 py-3 text-center font-medium">
@@ -170,6 +190,7 @@ export default function StudentsPage() {
                     {student.student_no ?? '—'}
                   </td>
                   <td className="px-6 py-4 font-medium text-brand-navy">{student.name}</td>
+                  <td className="px-6 py-4 text-center text-zinc-700">{student.department ?? '—'}</td>
                   <td className="px-6 py-4 text-center text-zinc-700">{student.year_level ?? '—'}</td>
                   <td className="px-6 py-4 text-center text-zinc-700">{student.email}</td>
                   <td className="px-6 py-4 text-center">
@@ -202,7 +223,7 @@ export default function StudentsPage() {
               ))}
               <StatusRow
                 what="students"
-                columns={6}
+                columns={7}
                 loading={students === null && !loadError}
                 error={loadError}
                 onRetry={() => setReloadKey((key) => key + 1)}

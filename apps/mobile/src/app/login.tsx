@@ -6,7 +6,6 @@ import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -50,6 +49,7 @@ function clamp(value: number, min: number, max: number) {
 
 // Which button is working, to show its spinner.
 type Busy = 'login' | 'google' | 'forgot' | 'verify' | 'resend' | null;
+type Feedback = { kind: 'error' | 'success'; message: string };
 
 // Signing in with email + password or "Continue with Google". Either way a
 // 6-digit code is emailed to the NEU address, and entering it signs the
@@ -64,6 +64,7 @@ export default function LoginScreen() {
   const [code, setCode] = useState('');
   const [newPassword, setNewPasswordText] = useState('');
   const [cooldown, setCooldown] = useState(0);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const { width, height } = useWindowDimensions();
   // Room for the notch / status bar and the phone's bottom bar.
@@ -80,6 +81,7 @@ export default function LoginScreen() {
   }, [cooldown]);
 
   function codeSent(to: string, kind: CodeKind) {
+    setFeedback(null);
     setPending({ email: to, kind });
     setCode('');
     setNewPasswordText('');
@@ -88,34 +90,43 @@ export default function LoginScreen() {
 
   async function handleLogin() {
     if (!email.trim() || !password) {
-      Alert.alert('Missing details', 'Enter your email and password.');
+      setFeedback({ kind: 'error', message: 'Enter your email and password.' });
       return;
     }
+    setFeedback(null);
     setBusy('login');
     try {
       const result = await passwordStep(email, password);
-      if ('userId' in result) await finishSignIn(result.userId);
-      else codeSent(email.trim().toLowerCase(), result.kind);
+      if ('userId' in result) {
+        const message = await finishSignIn(result.userId);
+        if (message) setFeedback({ kind: 'error', message });
+      } else {
+        codeSent(email.trim().toLowerCase(), result.kind);
+      }
     } catch (error) {
-      Alert.alert('Login failed', signInErrorMessage(error));
+      setFeedback({ kind: 'error', message: signInErrorMessage(error) });
     } finally {
       setBusy(null);
     }
   }
 
   async function handleGoogle() {
+    setFeedback(null);
     setBusy('google');
     try {
       const picked = await chooseGoogleAccount();
       if (!picked) return;
       if (!isSchoolEmail(picked)) {
-        Alert.alert('Use your NEU account', `Sign in with your NEU Google account (@${SCHOOL_DOMAIN}).`);
+        setFeedback({
+          kind: 'error',
+          message: `Sign in with your NEU Google account (@${SCHOOL_DOMAIN}).`,
+        });
         return;
       }
       await sendCode(picked, 'email');
       codeSent(picked, 'email');
     } catch (error) {
-      Alert.alert('Sign-in failed', signInErrorMessage(error));
+      setFeedback({ kind: 'error', message: signInErrorMessage(error) });
     } finally {
       setBusy(null);
     }
@@ -124,15 +135,19 @@ export default function LoginScreen() {
   async function handleForgot() {
     const to = email.trim().toLowerCase();
     if (!to) {
-      Alert.alert('Enter your email', 'Type your institutional email first, then tap “Forgot password?”.');
+      setFeedback({
+        kind: 'error',
+        message: 'Type your institutional email first, then tap “Forgot password?”.',
+      });
       return;
     }
+    setFeedback(null);
     setBusy('forgot');
     try {
       await sendCode(to, 'recovery');
       codeSent(to, 'recovery');
     } catch (error) {
-      Alert.alert('Couldn’t send the code', signInErrorMessage(error));
+      setFeedback({ kind: 'error', message: signInErrorMessage(error) });
     } finally {
       setBusy(null);
     }
@@ -141,20 +156,22 @@ export default function LoginScreen() {
   async function handleVerify() {
     if (!pending) return;
     if (!/^\d{6}$/.test(code)) {
-      Alert.alert('Enter the code', 'Type the 6-digit code from the email.');
+      setFeedback({ kind: 'error', message: 'Type the 6-digit code from the email.' });
       return;
     }
     if (pending.kind === 'recovery' && newPassword.length < 8) {
-      Alert.alert('New password', 'Choose a new password with at least 8 characters.');
+      setFeedback({ kind: 'error', message: 'Choose a new password with at least 8 characters.' });
       return;
     }
+    setFeedback(null);
     setBusy('verify');
     try {
       const userId = await verifyCode(pending.email, code, pending.kind);
       if (pending.kind === 'recovery') await setNewPassword(newPassword);
-      await finishSignIn(userId);
+      const message = await finishSignIn(userId);
+      if (message) setFeedback({ kind: 'error', message });
     } catch (error) {
-      Alert.alert('Verification failed', signInErrorMessage(error));
+      setFeedback({ kind: 'error', message: signInErrorMessage(error) });
     } finally {
       setBusy(null);
     }
@@ -162,19 +179,21 @@ export default function LoginScreen() {
 
   async function handleResend() {
     if (!pending || cooldown > 0) return;
+    setFeedback(null);
     setBusy('resend');
     try {
       await sendCode(pending.email, pending.kind);
       setCooldown(RESEND_SECONDS);
-      Alert.alert('Code sent', `A new code is on its way to ${pending.email}.`);
+      setFeedback({ kind: 'success', message: `A new code was sent to ${pending.email}.` });
     } catch (error) {
-      Alert.alert('Couldn’t send the code', signInErrorMessage(error));
+      setFeedback({ kind: 'error', message: signInErrorMessage(error) });
     } finally {
       setBusy(null);
     }
   }
 
   function startOver() {
+    setFeedback(null);
     setPending(null);
     setCode('');
     setNewPasswordText('');
@@ -220,6 +239,7 @@ export default function LoginScreen() {
           <View className="w-full max-w-[420px] self-center">
             {pending ? (
               <>
+                <InlineFeedback feedback={feedback} />
                 <Text className="text-center font-poppins-medium text-base text-brand-ink">
                   {pending.kind === 'recovery' ? 'Reset your password' : 'Check your email'}
                 </Text>
@@ -233,7 +253,10 @@ export default function LoginScreen() {
                     icon="keypad"
                     placeholder="6-digit code"
                     value={code}
-                    onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
+                    onChangeText={(text) => {
+                      setFeedback(null);
+                      setCode(text.replace(/\D/g, '').slice(0, 6));
+                    }}
                     keyboardType="number-pad"
                     maxLength={6}
                     autoComplete="one-time-code"
@@ -246,7 +269,10 @@ export default function LoginScreen() {
                       icon="lock-closed"
                       placeholder="New password"
                       value={newPassword}
-                      onChangeText={setNewPasswordText}
+                      onChangeText={(text) => {
+                        setFeedback(null);
+                        setNewPasswordText(text);
+                      }}
                       secureTextEntry={!showPassword}
                       autoComplete="new-password"
                       textContentType="newPassword"
@@ -285,12 +311,16 @@ export default function LoginScreen() {
               </>
             ) : (
               <>
+                <InlineFeedback feedback={feedback} />
                 <View className="gap-4">
                   <Field
                     icon="person"
                     placeholder="Institutional Email"
                     value={email}
-                    onChangeText={setEmail}
+                    onChangeText={(text) => {
+                      setFeedback(null);
+                      setEmail(text);
+                    }}
                     autoCapitalize="none"
                     autoComplete="email"
                     keyboardType="email-address"
@@ -300,7 +330,10 @@ export default function LoginScreen() {
                     icon="lock-closed"
                     placeholder="Password"
                     value={password}
-                    onChangeText={setPassword}
+                    onChangeText={(text) => {
+                      setFeedback(null);
+                      setPassword(text);
+                    }}
                     secureTextEntry={!showPassword}
                     autoComplete="password"
                     textContentType="password"
@@ -366,7 +399,7 @@ export default function LoginScreen() {
 
 // After any sign-in: admins (OSAS) use the web dashboard, not the app; everyone
 // else goes to the Terms & Privacy, then the Profile Assessment, then home.
-async function finishSignIn(userId: string) {
+async function finishSignIn(userId: string): Promise<string | null> {
   let profile: Profile | null = null;
   try {
     profile = await fetchProfile(userId);
@@ -376,16 +409,38 @@ async function finishSignIn(userId: string) {
 
   if (!profile || profile.role === 'admin') {
     await supabase.auth.signOut();
-    Alert.alert(
-      'Login not allowed',
-      profile
-        ? 'Admin accounts use the NEU ORG web dashboard.'
-        : 'Your account has no profile yet. Please contact the OSAS admin.',
-    );
-    return;
+    return profile
+      ? 'Admin accounts use the NEU ORG web dashboard.'
+      : 'Your account has no profile yet. Please contact the OSAS admin.';
   }
 
   router.replace(nextScreen(profile));
+  return null;
+}
+
+function InlineFeedback({ feedback }: { feedback: Feedback | null }) {
+  if (!feedback) return null;
+  const isError = feedback.kind === 'error';
+  return (
+    <View
+      className={`mb-4 flex-row items-start rounded-xl border px-4 py-3 ${
+        isError ? 'border-red-200 bg-red-50' : 'border-green-200 bg-green-50'
+      }`}
+      accessibilityRole="alert">
+      <Ionicons
+        name={isError ? 'alert-circle-outline' : 'checkmark-circle-outline'}
+        size={18}
+        color={isError ? '#B91C1C' : '#15803D'}
+        style={{ marginTop: 2 }}
+      />
+      <Text
+        className={`ml-2 flex-1 font-poppins text-sm leading-5 ${
+          isError ? 'text-red-700' : 'text-green-700'
+        }`}>
+        {feedback.message}
+      </Text>
+    </View>
+  );
 }
 
 function ShowPasswordButton({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {

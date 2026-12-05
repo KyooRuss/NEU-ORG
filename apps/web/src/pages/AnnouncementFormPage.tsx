@@ -101,25 +101,35 @@ export default function AnnouncementFormPage({
               <label htmlFor="announcement-date" className={`${labelClass} pt-2`}>
                 Date
               </label>
-              <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
-                <legend className="sr-only">Audience</legend>
-                {availableAudiences.map(({ value, label }) => (
-                  <label key={value} className="flex items-center gap-2 text-sm text-zinc-600">
-                    <input
-                      type="radio"
-                      name="audience"
-                      checked={audience === value}
-                      onChange={() => setAudience(value)}
-                      className="size-4 accent-brand-blue"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
+              <label htmlFor="announcement-audience" className="w-full text-sm font-medium text-zinc-600 sm:w-64">
+                Audience
+                <select
+                  id="announcement-audience"
+                  value={audience ?? ''}
+                  onChange={(change) =>
+                    setAudience(change.target.value ? (change.target.value as AnnouncementAudience) : null)
+                  }
+                  className={fieldClass}
+                >
+                  <option value="" disabled>
+                    Select an audience
+                  </option>
+                  {availableAudiences.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             {organization.department === UNIVERSITY_WIDE && (
               <p className="mt-2 text-xs text-zinc-500">
                 Department-only announcements are unavailable because this organization is listed as University Wide.
+              </p>
+            )}
+            {audience === 'department' && (
+              <p className="mt-2 text-xs text-zinc-500">
+                This announcement will be sent to users in {organization.department}.
               </p>
             )}
             <input

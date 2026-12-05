@@ -459,14 +459,14 @@ export default function DashboardPage({ profile }: { profile: Profile }) {
                   <MemorandumPanel />
 
                   <div className="grid gap-6">
-                    <RecentOrganizations />
                     <RecentEvents />
+                    <RecentOrganizations />
                   </div>
                 </div>
               ) : (
                 <>
                   <div className="mt-8 grid gap-6 lg:grid-cols-[3fr_2fr] lg:gap-10">
-                    <UpcomingEvents profileId={profile.id} />
+                    <MemorandumPanel readOnly />
                     <RecentAnnouncements
                       profileId={profile.id}
                       onOpen={(announcement) => {
@@ -475,9 +475,8 @@ export default function DashboardPage({ profile }: { profile: Profile }) {
                       }}
                     />
                   </div>
-                  {/* Officers can read the memorandums OSAS posts, but not change them. */}
                   <div className="mt-8">
-                    <MemorandumPanel readOnly />
+                    <UpcomingEvents profileId={profile.id} />
                   </div>
                 </>
               )}

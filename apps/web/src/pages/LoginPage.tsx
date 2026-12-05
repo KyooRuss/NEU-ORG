@@ -1,5 +1,5 @@
 import { Lock, Mail } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 
 import Modal, { primaryButton } from '../components/Modal'
 import { supabase } from '../lib/supabase'
@@ -119,36 +119,277 @@ export default function LoginPage({ notice, onDismissNotice }: LoginPageProps) {
         </form>
       </div>
 
-      {showForgotPassword && <ForgotPasswordModal onClose={() => setShowForgotPassword(false)} />}
+      {showForgotPassword && (
+        <ForgotPasswordModal
+          initialEmail={email}
+          onPasswordReset={(resetEmail) => {
+            setEmail(resetEmail)
+            setPassword('')
+          }}
+          onClose={() => setShowForgotPassword(false)}
+        />
+      )}
     </main>
   )
 }
 
-// Passwords are reset in the mobile app; the account is the same on both.
-function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
+type RecoveryStep = 'request' | 'verify' | 'complete'
+type RecoveryBusy = 'send' | 'verify' | 'resend' | null
+
+const RESEND_SECONDS = 60
+const recoveryInput =
+  'mt-1 w-full rounded-md border border-zinc-300 bg-field px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20'
+
+function ForgotPasswordModal({
+  initialEmail,
+  onPasswordReset,
+  onClose,
+}: {
+  initialEmail: string
+  onPasswordReset: (email: string) => void
+  onClose: () => void
+}) {
+  const [step, setStep] = useState<RecoveryStep>('request')
+  const [email, setEmail] = useState(initialEmail.trim().toLowerCase())
+  const [code, setCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [recoveryVerified, setRecoveryVerified] = useState(false)
+  const [busy, setBusy] = useState<RecoveryBusy>(null)
+  const [cooldown, setCooldown] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown((seconds) => seconds - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
+
+  async function sendCode(kind: 'send' | 'resend') {
+    const cleanEmail = email.trim().toLowerCase()
+    if (!cleanEmail) {
+      setError('Enter your institutional email address.')
+      return
+    }
+    setError(null)
+    setMessage(null)
+    setBusy(kind)
+    try {
+      const { error: sendError } = await supabase.auth.resetPasswordForEmail(cleanEmail)
+      if (sendError) throw sendError
+      setEmail(cleanEmail)
+      setStep('verify')
+      setCode('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setRecoveryVerified(false)
+      setCooldown(RESEND_SECONDS)
+      setMessage('If an account exists for that email, a recovery code has been sent.')
+    } catch (caught) {
+      const detail = caught instanceof Error ? caught.message.toLowerCase() : ''
+      setError(
+        detail.includes('rate limit') || detail.includes('too many')
+          ? 'Too many reset requests. Please wait a minute and try again.'
+          : detail.includes('network') || detail.includes('fetch')
+            ? 'Check your internet connection and try again.'
+            : 'We couldn’t send a recovery code. Check your email and try again.',
+      )
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function handleVerify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!recoveryVerified && !/^\d{6}$/.test(code)) {
+      setError('Enter the six-digit code from your email.')
+      return
+    }
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(newPassword)) {
+      setError('Choose a password with at least 8 characters, including letters and numbers.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('The passwords do not match.')
+      return
+    }
+
+    setError(null)
+    setMessage(null)
+    setBusy('verify')
+    try {
+      const cleanEmail = email.trim().toLowerCase()
+      if (!recoveryVerified) {
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token: code,
+          type: 'recovery',
+        })
+        if (verifyError) {
+          const detail = verifyError.message.toLowerCase()
+          throw new Error(
+            detail.includes('token') || detail.includes('expired')
+              ? 'That code is wrong or expired. Request a new code and try again.'
+              : 'We couldn’t verify that code. Please try again.',
+          )
+        }
+        setRecoveryVerified(true)
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+      if (updateError) {
+        const detail = updateError.message.toLowerCase()
+        setError(
+          detail.includes('same password') || detail.includes('different from the old')
+            ? 'Choose a password different from your old one.'
+            : 'The password wasn’t accepted. Choose a different password and try again.',
+        )
+        return
+      }
+
+      const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+      setRecoveryVerified(false)
+      onPasswordReset(cleanEmail)
+      setStep('complete')
+      setMessage(
+        signOutError
+          ? 'Your password has been updated. Reload the page, then sign in with your new password.'
+          : 'Your password has been updated. You can now use it on the web and mobile app.',
+      )
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Password reset failed. Please try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function handleClose() {
+    if (recoveryVerified) void supabase.auth.signOut({ scope: 'local' })
+    onClose()
+  }
+
   return (
     <Modal
-      title="Forgot your password?"
+      title={step === 'complete' ? 'Password updated' : 'Reset your password'}
       size="sm"
-      onClose={onClose}
+      onClose={handleClose}
       footer={
-        <button type="button" onClick={onClose} className={primaryButton}>
-          Got it
+        <button type="button" onClick={handleClose} className={primaryButton}>
+          {step === 'complete' ? 'Done' : 'Cancel'}
         </button>
       }
     >
-      <p className="text-sm text-zinc-600">
-        Reset it in the NEU ORG mobile app. This also works if you signed up with Google and don’t have a password yet.
-      </p>
-      <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-zinc-700">
-        <li>Open the mobile app and type your email on the login screen.</li>
-        <li>
-          Tap <strong className="font-semibold">Forgot password?</strong>
-        </li>
-        <li>Enter the 6-digit code sent to your email, then choose a new password with at least 8 characters.</li>
-        <li>Come back here and log in with your new password.</li>
-      </ol>
-      <p className="mt-4 text-xs text-zinc-500">Admins: please contact your system administrator.</p>
+      {step === 'request' && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            void sendCode('send')
+          }}
+          className="space-y-4"
+        >
+          <p className="text-sm text-zinc-600">
+            Enter your NEU email. We’ll send a recovery code if an account exists. This also works for accounts
+            originally created with Google.
+          </p>
+          <label className="block text-sm font-medium text-zinc-700">
+            Email address
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className={recoveryInput}
+            />
+          </label>
+          {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          <button type="submit" disabled={busy !== null} className={primaryButton + ' w-full'}>
+            {busy === 'send' ? 'Sending…' : 'Send recovery code'}
+          </button>
+        </form>
+      )}
+
+      {step === 'verify' && (
+        <form onSubmit={(event) => void handleVerify(event)} className="space-y-4">
+          <p className="text-sm text-zinc-600">
+            {recoveryVerified ? (
+              <>Code verified for <strong className="font-medium text-zinc-800">{email}</strong>. Choose a new password.</>
+            ) : (
+              <>Enter the six-digit code sent to <strong className="font-medium text-zinc-800">{email}</strong>, then choose a new password.</>
+            )}
+          </p>
+          {message && <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">{message}</p>}
+          {!recoveryVerified && (
+            <label className="block text-sm font-medium text-zinc-700">
+              Six-digit code
+              <input
+                type="text"
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                className={recoveryInput}
+              />
+            </label>
+          )}
+          <label className="block text-sm font-medium text-zinc-700">
+            New password
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className={recoveryInput}
+            />
+          </label>
+          <label className="block text-sm font-medium text-zinc-700">
+            Confirm new password
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              className={recoveryInput}
+            />
+          </label>
+          {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          <button type="submit" disabled={busy !== null} className={primaryButton + ' w-full'}>
+            {busy === 'verify' ? 'Updating password…' : 'Update password'}
+          </button>
+          {!recoveryVerified && (
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null)
+                  setMessage(null)
+                  setStep('request')
+                }}
+                className="text-brand-blue hover:underline"
+              >
+                Change email
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null || cooldown > 0}
+                onClick={() => void sendCode('resend')}
+                className="text-brand-blue hover:underline disabled:text-zinc-400 disabled:no-underline"
+              >
+                {busy === 'resend' ? 'Sending…' : cooldown > 0 ? 'Resend in ' + cooldown + 's' : 'Resend code'}
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+
+      {step === 'complete' && message && (
+        <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">{message}</p>
+      )}
     </Modal>
   )
-} 
+}

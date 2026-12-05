@@ -13,12 +13,22 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
+    let passwordRecoveryActive = false
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
       setSessionChecked(true)
     })
 
-    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // Keep recovery sessions out of the dashboard role gate until the
+      // password update finishes and the recovery flow signs out.
+      if (event === 'PASSWORD_RECOVERY') {
+        passwordRecoveryActive = true
+        return
+      }
+      if (event === 'SIGNED_IN') passwordRecoveryActive = false
+      if (passwordRecoveryActive && event !== 'SIGNED_OUT') return
+      if (event === 'SIGNED_OUT') passwordRecoveryActive = false
       setSession(newSession)
     })
     return () => data.subscription.unsubscribe()

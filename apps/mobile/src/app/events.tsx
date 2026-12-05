@@ -42,7 +42,12 @@ function isForDepartment(event: EventItem, department: string) {
   return event.org.department === department || event.audienceColleges.includes(department);
 }
 
-const EMPTY_CONTEXT: EventContext = { memberOrgIds: new Set(), ratedEventIds: new Set(), department: null };
+const EMPTY_CONTEXT: EventContext = {
+  memberOrgIds: new Set(),
+  ratedEventIds: new Set(),
+  department: null,
+  isProfessor: false,
+};
 
 // Approved events, upcoming or past. Events from the student's organizations
 // come first. Filter by the organizing department.

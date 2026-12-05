@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -86,43 +86,51 @@ export default function HomeScreen() {
   // The Hami images are square (about 1254 x 1254).
   const hamiSize = Math.min(Math.max(width * 0.3, 110), 140);
 
-  useEffect(() => {
-    let active = true;
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setProfile(null);
+      setRecommendations(null);
+      setLoadError(false);
+      setMyOrgs([]);
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        router.replace('/login');
-        return;
-      }
-      setUserId(data.session.user.id);
-      fetchProfile(data.session.user.id)
-        .then((loaded) => {
-          if (!active) return;
-          setProfile(loaded);
-          if (loaded?.is_professor) return;
-          fetchRecommendations()
-            .then((items) => active && setRecommendations(items))
-            .catch(() => active && setLoadError(true));
-        })
-        .catch(() => {
-          // Keep the generic greeting if the profile can't be loaded.
-        });
-      fetchMemorandums(MEMO_PREVIEW)
-        .then((loaded) => active && setMemos(loaded))
-        .catch(() => {
-          // Leave the section hidden; the Memorandums screen shows the error.
-        });
-      fetchMyOrganizations(data.session.user.id)
-        .then((loaded) => active && setMyOrgs(loaded))
-        .catch(() => {
-          // Leave the section hidden.
-        });
-    });
+      supabase.auth.getSession().then(({ data }) => {
+        if (!active) return;
+        if (!data.session) {
+          router.replace('/login');
+          return;
+        }
+        const profileId = data.session.user.id;
+        setUserId(profileId);
+        fetchProfile(profileId)
+          .then((loaded) => {
+            if (!active) return;
+            setProfile(loaded);
+            if (loaded?.is_professor) return;
+            fetchRecommendations()
+              .then((items) => active && setRecommendations(items))
+              .catch(() => active && setLoadError(true));
+            fetchMyOrganizations(profileId)
+              .then((loadedOrgs) => active && setMyOrgs(loadedOrgs))
+              .catch(() => {
+                // Leave the section hidden if the member list can't load.
+              });
+          })
+          .catch(() => {
+            // Keep the generic greeting if the profile can't be loaded.
+          });
+        fetchMemorandums(MEMO_PREVIEW)
+          .then((loaded) => active && setMemos(loaded))
+          .catch(() => {
+            // Leave the section hidden; the Memorandums screen shows the error.
+          });
+      });
 
-    return () => {
-      active = false;
-    };
-  }, []);
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   // Hami checks again each time Home is shown (e.g. back from a notification)
   // and whenever something is marked read, so it moves on to the next news.
@@ -261,7 +269,7 @@ export default function HomeScreen() {
                 </View>
             </>)}
 
-            {myOrgs.length > 0 && (
+            {profile && !profile.is_professor && myOrgs.length > 0 && (
               <>
                 <Text style={[styles.sectionTitle, styles.nextSection]}>My Organizations</Text>
                 <Text style={styles.sectionSubtitle}>Organizations you’ve joined</Text>

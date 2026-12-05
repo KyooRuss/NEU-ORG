@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -55,23 +55,40 @@ export default function RecruitmentScreen() {
     setLoadError(false);
   }, []);
 
-  useEffect(() => {
-    let active = true;
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        router.replace('/login');
-        return;
-      }
-      const profileId = data.session.user.id;
-      setUserId(profileId);
-      load(profileId).catch(() => active && setLoadError(true));
-    });
+      supabase.auth.getSession().then(async ({ data }) => {
+        if (!active) return;
+        if (!data.session) {
+          router.replace('/login');
+          return;
+        }
+        const profileId = data.session.user.id;
+        const { data: profile, error } = await supabase
+          .from('profiles')
+          .select('is_professor')
+          .eq('id', profileId)
+          .maybeSingle();
+        if (!active) return;
+        if (error) {
+          setLoadError(true);
+          return;
+        }
+        if (profile?.is_professor) {
+          router.replace('/home');
+          return;
+        }
+        setUserId(profileId);
+        load(profileId).catch(() => active && setLoadError(true));
+      });
 
-    return () => {
-      active = false;
-    };
-  }, [load]);
+      return () => {
+        active = false;
+      };
+    }, [load]),
+  );
 
   const handleRefresh = useCallback(async () => {
     if (!userId) return;

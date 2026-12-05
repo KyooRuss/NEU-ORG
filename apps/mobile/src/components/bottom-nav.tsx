@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, usePathname, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, usePathname, type Href } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,10 +30,38 @@ export default function BottomNav() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const unread = useUnreadCount();
+  const [isProfessor, setIsProfessor] = useState<boolean | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      supabase.auth.getSession().then(({ data }) => {
+        if (!active) return;
+        const profileId = data.session?.user.id;
+        if (!profileId) {
+          setIsProfessor(false);
+          return;
+        }
+        supabase
+          .from('profiles')
+          .select('is_professor')
+          .eq('id', profileId)
+          .maybeSingle()
+          .then(({ data: profile, error }) => {
+            if (active && !error) setIsProfessor(profile?.is_professor === true);
+          });
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const tabs = isProfessor === false ? TABS : TABS.filter((tab) => tab.key !== 'recruitment');
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <TabButton
           key={tab.key}
           tab={tab}

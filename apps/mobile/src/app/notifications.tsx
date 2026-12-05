@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
@@ -48,25 +48,39 @@ export default function NotificationsScreen() {
     let active = true;
 
     supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
       if (!data.session) {
         router.replace('/login');
         return;
       }
-      const profileId = data.session.user.id;
-      setUserId(profileId);
-      Promise.all([fetchNotifications(profileId), fetchReadKeys(profileId)])
-        .then(([loadedItems, loadedReads]) => {
-          if (!active) return;
-          setItems(loadedItems);
-          setReadKeys(loadedReads);
-        })
-        .catch(() => active && setLoadError(true));
+      setUserId(data.session.user.id);
     });
 
     return () => {
       active = false;
     };
   }, []);
+
+  // Rebuild notifications whenever the screen is opened or revisited. This
+  // picks up membership removals and professor role changes without leaving
+  // stale "My Organizations" items on screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return;
+      let active = true;
+      Promise.all([fetchNotifications(userId), fetchReadKeys(userId)])
+        .then(([loadedItems, loadedReads]) => {
+          if (!active) return;
+          setItems(loadedItems);
+          setReadKeys(loadedReads);
+          setLoadError(false);
+        })
+        .catch(() => active && setLoadError(true));
+      return () => {
+        active = false;
+      };
+    }, [userId]),
+  );
 
   const handleRefresh = useCallback(async () => {
     if (!userId) return;

@@ -96,7 +96,7 @@ export default function StudentsPage() {
             </label>
             {/* One pick per section; the menu stays open so both can be set. */}
             <FilterMenu label="Filter by department, year level or status" active={filtering}>
-              <FilterSection title="Department / Course">
+              <FilterSection title="Department">
                 <FilterOption
                   label="All Departments"
                   selected={!filters.department}
@@ -164,7 +164,7 @@ export default function StudentsPage() {
                   Name
                 </th>
                 <th scope="col" className="px-6 py-3 text-center font-medium">
-                  Department / Course
+                  Department
                 </th>
                 <th scope="col" className="px-6 py-3 text-center font-medium">
                   Year Level

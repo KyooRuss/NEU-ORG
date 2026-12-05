@@ -261,7 +261,7 @@ export default function DashboardPage({ profile }: { profile: Profile }) {
               <Menu size={22} aria-hidden="true" />
             </button>
             <div className={`flex items-center gap-3 overflow-hidden ${collapsed ? 'md:hidden' : ''}`}>
-              <img src="/images/neu-org-logo.png" alt="" width={40} height={40} className="size-10" />
+              <img src="/images/neu-org-logo-white-center.png" alt="" width={40} height={40} className="size-10" />
               <div className="whitespace-nowrap">
                 <p className="text-lg leading-tight font-bold">NEU ORG</p>
                 <p className="text-xs text-white/70">{isAdmin ? 'Admin Portal' : 'Officer Portal'}</p>

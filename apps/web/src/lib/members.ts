@@ -14,6 +14,8 @@ export type Member = {
   year_level: number | null
   // From their accepted application, e.g. "BS Computer Science". Null if there isn't one.
   program: string | null
+  // The department recorded on the student's profile assessment.
+  department: string | null
   joined_at: string
 }
 
@@ -42,6 +44,7 @@ type MemberRow = {
     email: string
     student_no: string | null
     year_level: number | null
+    department: string | null
   } | null
 }
 
@@ -50,7 +53,7 @@ export async function fetchMembers(organizationId: string): Promise<Member[]> {
   const [members, accepted] = await Promise.all([
     supabase
       .from('organization_members')
-      .select('id, organization_id, profile_id, joined_at, profiles(full_name, email, student_no, year_level)')
+      .select('id, organization_id, profile_id, joined_at, profiles(full_name, email, student_no, year_level, department)')
       .eq('organization_id', organizationId)
       .order('joined_at', { ascending: false }),
     // The program comes from the application they were accepted with.
@@ -82,6 +85,7 @@ export async function fetchMembers(organizationId: string): Promise<Member[]> {
     student_no: profiles?.student_no ?? null,
     year_level: profiles?.year_level ?? null,
     program: programs.get(row.profile_id) ?? null,
+    department: profiles?.department ?? null,
   }))
 }
 

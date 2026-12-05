@@ -4,9 +4,10 @@ import { fetchEventContext, formatEventDate, formatEventTime } from './events';
 import { orgMediaUrl } from './organizations';
 import { supabase } from './supabase';
 
-// Notifications aren't stored. They're built from memorandums, announcements,
-// approved events, application results and event times; the
-// notification_reads table only remembers which ones the student has read.
+// Most notifications are built from memorandums, announcements, approved
+// events, application results and event times. Membership removals are stored
+// separately because the membership row is deleted. notification_reads keeps
+// track of which notifications the user has read.
 
 // How far back the feed goes.
 const FEED_DAYS = 30;
@@ -14,7 +15,15 @@ const FEED_DAYS = 30;
 const RATE_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
 
-export type NotificationKind = 'memo' | 'announcement' | 'event' | 'accepted' | 'declined' | 'reminder' | 'rate';
+export type NotificationKind =
+  | 'memo'
+  | 'announcement'
+  | 'event'
+  | 'accepted'
+  | 'declined'
+  | 'removed'
+  | 'reminder'
+  | 'rate';
 export type AnnouncementAudience = 'organization' | 'department' | 'university';
 
 export type NotificationItem = {
@@ -81,6 +90,11 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
     .eq('profile_id', profileId)
     .in('status', ['accepted', 'declined'])
     .gte('decided_at', since);
+  const removals = supabase
+    .from('member_removal_notices')
+    .select('id, created_at, organizations(id, name)')
+    .eq('profile_id', profileId)
+    .gte('created_at', since);
   // Events from the student's organizations starting in the next 24 hours,
   // or that ended (or, without an end time, started) in the last week.
   const soon = myOrgs.length
@@ -108,8 +122,17 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
   // Memorandums admins posted, for everyone.
   const memos = supabase.from('memorandums').select('id, title, created_at').gte('created_at', since);
 
-  const [m, a, e, d, s, r] = await Promise.all([memos, announcements, newEvents, decisions, soon, ended]);
+  const [m, a, e, d, x, s, r] = await Promise.all([
+    memos,
+    announcements,
+    newEvents,
+    decisions,
+    removals,
+    soon,
+    ended,
+  ]);
   for (const result of [m, a, e, d, s, r]) if (result?.error) throw result.error;
+  if (x.error && !isMissingTable(x.error)) throw x.error;
 
   const items: NotificationItem[] = [];
 
@@ -196,6 +219,24 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
         ? 'Welcome! Their member updates and events will show up under My Organizations.'
         : 'You can apply again the next time they open recruitment.',
       at: new Date(row.decided_at),
+      target: { organization: row.organizations?.id ?? '' },
+    });
+  }
+
+  for (const row of (x.data ?? []) as unknown as {
+    id: string;
+    created_at: string;
+    organizations: OrgRef;
+  }[]) {
+    // Professors don't receive student membership notifications.
+    if (isProfessor) continue;
+    items.push({
+      key: `member-removal:${row.id}`,
+      kind: 'removed',
+      mine: false,
+      title: `You were removed from ${orgName(row.organizations)}`,
+      body: 'Your membership in this organization has ended. Contact the organization if you have questions.',
+      at: new Date(row.created_at),
       target: { organization: row.organizations?.id ?? '' },
     });
   }

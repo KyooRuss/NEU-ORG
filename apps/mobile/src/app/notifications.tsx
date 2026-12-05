@@ -29,6 +29,7 @@ const ICONS: Record<NotificationKind, { name: keyof typeof Ionicons.glyphMap; co
   event: { name: 'calendar-outline', color: '#3549D6', background: '#E8EDFD' },
   accepted: { name: 'checkmark-circle-outline', color: '#15803D', background: '#DCFCE7' },
   declined: { name: 'close-circle-outline', color: '#DC2626', background: '#FEE2E2' },
+  removed: { name: 'close-circle-outline', color: '#DC2626', background: '#FEE2E2' },
   reminder: { name: 'alarm-outline', color: '#B45309', background: '#FEF3C7' },
   rate: { name: 'star-outline', color: '#B45309', background: '#FEF3C7' },
 };
@@ -115,10 +116,14 @@ export default function NotificationsScreen() {
     const universityAnnouncements = allItems.filter(
       (item) => item.kind === 'announcement' && item.announcementAudience === 'university',
     );
+    const membershipUpdates = allItems.filter((item) => item.kind === 'removed');
     const memos = allItems.filter((item) => item.kind === 'memo');
-    const others = allItems.filter((item) => item.kind !== 'memo' && item.kind !== 'announcement' && !item.mine);
+    const others = allItems.filter(
+      (item) => item.kind !== 'memo' && item.kind !== 'announcement' && item.kind !== 'removed' && !item.mine,
+    );
     return [
       { title: 'My Organizations', data: organizationItems },
+      { title: 'Membership Updates', data: membershipUpdates },
       { title: 'My Department', data: departmentAnnouncements },
       { title: 'University Wide', data: universityAnnouncements },
       { title: 'Memorandums', data: memos },
@@ -148,7 +153,7 @@ export default function NotificationsScreen() {
 
   function emptyText() {
     if (loadError) return "Notifications couldn't load. Check your connection and pull down to try again.";
-    return 'No notifications yet. Organization, department, and university announcements, plus event updates, will show up here.';
+    return 'No notifications yet. Announcements, membership updates, memorandums, and event updates will show up here.';
   }
 
   return (

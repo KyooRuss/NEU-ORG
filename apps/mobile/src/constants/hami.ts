@@ -23,4 +23,5 @@ export const HAMI_MOOD_BY_KIND: Record<NotificationKind, HamiMood> = {
   reminder: 'happy',
   rate: 'happy',
   declined: 'crying',
+  removed: 'crying',
 };

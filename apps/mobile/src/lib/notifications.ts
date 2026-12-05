@@ -61,7 +61,7 @@ function dayWord(date: Date) {
 export async function fetchNotifications(profileId: string): Promise<NotificationItem[]> {
   const now = new Date();
   const since = new Date(now.getTime() - FEED_DAYS * DAY).toISOString();
-  const { memberOrgIds, ratedEventIds } = await fetchEventContext(profileId);
+  const { memberOrgIds, ratedEventIds, isProfessor } = await fetchEventContext(profileId);
   const myOrgs = [...memberOrgIds];
 
   // Row-level security returns university-wide, matching-department, and
@@ -134,6 +134,14 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
     created_at: string;
     organizations: OrgRef;
   }[]) {
+    // Organization announcements are only relevant in My Organizations while
+    // the user is currently a student member of that organization.
+    if (
+      row.audience === 'organization' &&
+      (isProfessor || !row.organizations || !memberOrgIds.has(row.organizations.id))
+    ) {
+      continue;
+    }
     items.push({
       key: `announcement:${row.id}`,
       kind: 'announcement',
@@ -171,7 +179,12 @@ export async function fetchNotifications(profileId: string): Promise<Notificatio
     decided_at: string;
     organizations: OrgRef;
   }[]) {
+    // Professors don't receive student application-decision notifications.
+    // An acceptance stops appearing once the student is no longer a member;
+    // declined applications remain visible to the student who applied.
+    if (isProfessor) continue;
     const accepted = row.status === 'accepted';
+    if (accepted && (!row.organizations || !memberOrgIds.has(row.organizations.id))) continue;
     items.push({
       key: `application:${row.id}`,
       kind: accepted ? 'accepted' : 'declined',

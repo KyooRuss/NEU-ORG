@@ -111,19 +111,24 @@ export type EventContext = {
   memberOrgIds: Set<string>;
   ratedEventIds: Set<string>;
   department: string | null;
+  isProfessor: boolean;
 };
 
 export async function fetchEventContext(profileId: string): Promise<EventContext> {
   const [memberOrgIds, rated, profile] = await Promise.all([
     fetchMyMemberOrgIds(profileId),
     supabase.from('event_feedback').select('event_id').eq('profile_id', profileId),
-    supabase.from('profiles').select('department').eq('id', profileId).maybeSingle(),
+    supabase.from('profiles').select('department, is_professor').eq('id', profileId).maybeSingle(),
   ]);
   if (rated.error) throw rated.error;
+  if (profile.error) throw profile.error;
   return {
-    memberOrgIds,
+    // Professor accounts can retain historical membership rows, but the app
+    // shouldn't present those as student "My Organizations" membership.
+    memberOrgIds: profile.data?.is_professor ? new Set<string>() : memberOrgIds,
     ratedEventIds: new Set(rated.data.map((row) => row.event_id as string)),
     department: profile.data?.department ?? null,
+    isProfessor: profile.data?.is_professor === true,
   };
 }
 

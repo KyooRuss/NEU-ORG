@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,29 +27,49 @@ export default function OrganizationScreen() {
   // The photo open full screen, if any.
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [isProfessor, setIsProfessor] = useState<boolean | null>(null);
   // Whether the student has applied or joined. "none" until it loads.
   const [applyState, setApplyState] = useState<ApplyState>('none');
   const [applyOpen, setApplyOpen] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    fetchOrganization(id)
-      .then((loaded) => active && setOrg(loaded))
-      .catch(() => active && setLoadError(true));
-    supabase.auth.getSession().then(({ data }) => {
-      const profileId = data.session?.user.id;
-      if (!profileId || !active) return;
-      setUserId(profileId);
-      fetchMyApplyStates(profileId)
-        .then((states) => active && setApplyState(states.get(id) ?? 'none'))
-        .catch(() => {
-          // Keep showing Join; the database still blocks a second application.
-        });
-    });
-    return () => {
-      active = false;
-    };
-  }, [id]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setIsProfessor(null);
+      setApplyState('none');
+      fetchOrganization(id)
+        .then((loaded) => active && setOrg(loaded))
+        .catch(() => active && setLoadError(true));
+      supabase.auth.getSession().then(({ data }) => {
+        const profileId = data.session?.user.id;
+        if (!active) return;
+        if (!profileId) {
+          setIsProfessor(false);
+          return;
+        }
+        setUserId(profileId);
+        supabase
+          .from('profiles')
+          .select('is_professor')
+          .eq('id', profileId)
+          .maybeSingle()
+          .then(({ data: profile, error }) => {
+            if (!active || error) return;
+            const professor = profile?.is_professor === true;
+            setIsProfessor(professor);
+            if (professor) return;
+            fetchMyApplyStates(profileId)
+              .then((states) => active && setApplyState(states.get(id) ?? 'none'))
+              .catch(() => {
+                // Keep showing Join; the database still blocks a second application.
+              });
+          });
+      });
+      return () => {
+        active = false;
+      };
+    }, [id]),
+  );
 
   function goBack() {
     if (router.canGoBack()) router.back();
@@ -109,37 +129,39 @@ export default function OrganizationScreen() {
               />
               <View style={styles.heroText}>
                 <Text style={styles.name}>{org.name}</Text>
-                <View style={styles.heroActions}>
-                  {applyState === 'member' ? (
-                    <View style={styles.recruitingPill}>
-                      <Text style={styles.recruitingText}>You’re a member</Text>
-                    </View>
-                  ) : org.recruitmentOpen || applyState === 'pending' ? (
-                    <>
+                {isProfessor === false && (
+                  <View style={styles.heroActions}>
+                    {applyState === 'member' ? (
                       <View style={styles.recruitingPill}>
-                        <Text style={styles.recruitingText}>Now Recruiting</Text>
+                        <Text style={styles.recruitingText}>You’re a member</Text>
                       </View>
-                      {applyState === 'pending' ? (
-                        <View style={[styles.joinButton, styles.pendingButton]}>
-                          <Text style={styles.pendingText}>Pending</Text>
+                    ) : org.recruitmentOpen || applyState === 'pending' ? (
+                      <>
+                        <View style={styles.recruitingPill}>
+                          <Text style={styles.recruitingText}>Now Recruiting</Text>
                         </View>
-                      ) : (
-                        <Pressable
-                          onPress={() => setApplyOpen(true)}
-                          disabled={!userId}
-                          style={({ pressed }) => [styles.joinButton, pressed && styles.pressed]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Join ${org.name}`}>
-                          <Text style={styles.joinText}>Join</Text>
-                        </Pressable>
-                      )}
-                    </>
-                  ) : (
-                    <View style={styles.recruitingPill}>
-                      <Text style={styles.recruitingText}>Not recruiting right now</Text>
-                    </View>
-                  )}
-                </View>
+                        {applyState === 'pending' ? (
+                          <View style={[styles.joinButton, styles.pendingButton]}>
+                            <Text style={styles.pendingText}>Pending</Text>
+                          </View>
+                        ) : (
+                          <Pressable
+                            onPress={() => setApplyOpen(true)}
+                            disabled={!userId}
+                            style={({ pressed }) => [styles.joinButton, pressed && styles.pressed]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Join ${org.name}`}>
+                            <Text style={styles.joinText}>Join</Text>
+                          </Pressable>
+                        )}
+                      </>
+                    ) : (
+                      <View style={styles.recruitingPill}>
+                        <Text style={styles.recruitingText}>Not recruiting right now</Text>
+                      </View>
+                    )}
+                  </View>
+                )}
               </View>
             </View>
           </View>
@@ -226,7 +248,7 @@ export default function OrganizationScreen() {
         </LinearGradient>
       </ScrollView>
 
-      {applyOpen && userId && (
+      {applyOpen && userId && isProfessor === false && (
         <ApplyModal
           organizationId={org.id}
           organizationName={org.name}
